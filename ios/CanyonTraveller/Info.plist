@@ -21,7 +21,7 @@
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
-	<string>4</string>
+	<string>5</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleURLTypes</key>
@@ -79,7 +79,7 @@
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).expo.index_route</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-    <string>Canyon Traveller uses your location to show accurate canyon travel times, weather, and resort traffic data.</string>
+	<string>Canyon Traveller uses your location to show accurate canyon travel times, weather, and resort traffic data.</string>
 	<key>UILaunchStoryboardName</key>
 	<string>SplashScreen</string>
 	<key>UIRequiredDeviceCapabilities</key>
@@ -102,8 +102,8 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
 	<key>UIDeviceFamily</key>
-    <array>
-        <integer>1</integer>
-    </array>
+	<array>
+		<integer>1</integer>
+	</array>
 </dict>
 </plist>

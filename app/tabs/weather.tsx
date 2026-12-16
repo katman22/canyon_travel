@@ -21,6 +21,7 @@ import {
 } from "@/constants/types";
 import BrandedLoader from "@/components/BrandedLoader";
 import FloatingSettingsButton from "@/components/FloatingSettingsButton";
+import MonitoredWeatherCard from "@/components/MonitoredWeatherCard";
 
 import {fetchHomeResorts, type HomeResortsResponse} from "@/lib/homeResorts";
 import {effectiveAccess} from "@/lib/access";
@@ -157,6 +158,8 @@ export default function WeatherScreen() {
     }
 
     const fullForSubs = (
+        <>
+        {resort && <MonitoredWeatherCard key={resort.slug ?? resort.resort_id} resortSlug={resort.slug ?? resort.resort_id} />}
         <FullSubs
             resort_name={resort?.resort_name}
             discussionLongData={discussionLongData}
@@ -168,6 +171,7 @@ export default function WeatherScreen() {
             hourlyWeather={hourlyWeather?.periods}
             dailyWeather={dailyWeather}
         />
+        </>
     );
 
     const previewForNonSubs = (
