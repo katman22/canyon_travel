@@ -1,0 +1,15 @@
+{
+  "originHash" : "2f376e78cb95570a6d8f3525eff885e3af0cf7e77d96812a47642f2367d3c3b7",
+  "pins" : [
+    {
+      "identity" : "maptiler-sdk-swift",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/maptiler/maptiler-sdk-swift",
+      "state" : {
+        "revision" : "53eb110ef22761dc1b2683c69894e2a41b96fce1",
+        "version" : "1.2.1"
+      }
+    }
+  ],
+  "version" : 3
+}
