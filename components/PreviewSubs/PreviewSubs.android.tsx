@@ -1,6 +1,6 @@
 import React from "react";
 import {
-    View,
+    View, Text, TouchableOpacity, StyleSheet,
 } from "react-native";
 import {
     Alerts, type ForecastPeriod,
@@ -18,7 +18,7 @@ type Props = {
     discussionShortData?: string;
     fetchResortWeather: () => void;
     weatherAlerts: Alerts | null;
-    onPressSubscribe?: () => void;
+    onPressSubscribe: () => void;
 };
 
 export default function PreviewSubsAndroid({
@@ -46,6 +46,13 @@ export default function PreviewSubsAndroid({
                 resort={resort_name}
                 showRefresh={true}
             />
+            <View style={monitorStyles.card}>
+                <Text accessibilityRole="header" style={monitorStyles.heading}>Monitored snowfall outlook</Text>
+                <Text>See the saved five-day snowfall outlook and forecast ranges for this resort.</Text>
+                <TouchableOpacity accessibilityRole="button" onPress={onPressSubscribe} style={monitorStyles.button}>
+                    <Text style={monitorStyles.buttonText}>Subscribe for monitor details</Text>
+                </TouchableOpacity>
+            </View>
             <View style={styles.travelInfoPanel} key="weather-preview">
                 <WeatherSection
                     alerts={weatherAlerts?.alerts ?? []}
@@ -62,3 +69,10 @@ export default function PreviewSubsAndroid({
     );
 }
 
+
+const monitorStyles = StyleSheet.create({
+    card: { marginHorizontal: 16, marginVertical: 8, padding: 12, gap: 4, borderRadius: 12, backgroundColor: "#f2f8fc" },
+    heading: { fontSize: 18, fontWeight: "700", color: "#164b70" },
+    button: { minHeight: 48, alignSelf: "flex-start", justifyContent: "center" },
+    buttonText: { fontWeight: "600", color: "#164b70" },
+});

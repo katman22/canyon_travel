@@ -1,1 +1,1 @@
-export { default } from "../FullSubs/FullSubs.android";
+export { default } from "./PreviewSubs.android";

@@ -6,7 +6,7 @@ export default {
         name: "Canyon Traveller",
         slug: 'canyon_travel',
         scheme: 'canyontravel',
-        version: "3",
+        version: "6",
         orientation: 'default',
         icon: './assets/canyon_travellers_v4.png',
         userInterfaceStyle: 'light',

@@ -8,6 +8,8 @@ import {
     type SunriseSunset,
 } from "@/constants/types";
 import BannerHeaderAd from "@/components/BannerHeaderAd";
+import MonitoredWeatherCard from "@/components/MonitoredWeatherCard";
+import {useSelectedResort} from "@/context/ResortContext";
 import Header from "@/components/Header";
 import FullWeatherAlerts from "@/components/FullWeatherAlerts";
 import CurrentForecastCard from "@/components/CurrentForecastCard";
@@ -42,6 +44,8 @@ export default function FullSubsAndroid({
                                             combinedForecast,
                                             hasRadarAccess
                                         }: Props) {
+    const {resort} = useSelectedResort();
+    const resortSlug = resort?.slug ?? resort?.resort_id;
     const {colors} = useTheme();
     const styles = getStyles(colors);
 
@@ -63,39 +67,40 @@ export default function FullSubsAndroid({
                 showRefresh={true}
             />
             {hourlyWeather && (
-                <View style={styles.travelInfoPanel} key="weather-panel">
-
-                    <TouchableOpacity
-                        onPress={() => {
-                            if (hasRadarAccess) {
-                                router.push("/tabs/radar");
-                            } else {
-                                router.push("/tabs/rc_subscriptions");
-                            }
-                        }}
-                        activeOpacity={hasRadarAccess ? 0.85 : 0.9}
+                <TouchableOpacity
+                    onPress={() => {
+                        if (hasRadarAccess) {
+                            router.push("/tabs/radar");
+                        } else {
+                            router.push("/tabs/rc_subscriptions");
+                        }
+                    }}
+                    activeOpacity={hasRadarAccess ? 0.85 : 0.9}
+                    style={{
+                        marginHorizontal: 16,
+                        marginTop: 12,
+                        marginBottom: 8,
+                        paddingVertical: 12,
+                        borderRadius: 10,
+                        backgroundColor: hasRadarAccess ? "#1e88e5" : "#b0bec5",
+                        alignItems: "center",
+                        justifyContent: "center",
+                    }}
+                >
+                    <Text
                         style={{
-                            marginHorizontal: 16,
-                            marginTop: 12,
-                            marginBottom: 8,
-                            paddingVertical: 12,
-                            borderRadius: 10,
-                            backgroundColor: hasRadarAccess ? "#1e88e5" : "#b0bec5",
-                            alignItems: "center",
-                            justifyContent: "center",
+                            color: "#fff",
+                            fontSize: 16,
+                            fontWeight: "600",
                         }}
                     >
-                        <Text
-                            style={{
-                                color: "#fff",
-                                fontSize: 16,
-                                fontWeight: "600",
-                            }}
-                        >
-                            {hasRadarAccess ? "🛰 View Live Radar" : "🔒 Upgrade to Pro for Radar"}
-                        </Text>
-                    </TouchableOpacity>
-
+                        {hasRadarAccess ? "🛰 View Live Radar" : "🔒 Upgrade to Pro for Radar"}
+                    </Text>
+                </TouchableOpacity>
+            )}
+            {resortSlug && <MonitoredWeatherCard key={resortSlug} resortSlug={resortSlug} />}
+            {hourlyWeather && (
+                <View style={styles.travelInfoPanel} key="weather-panel">
                     <Text style={[styles.panelSubtext, { fontWeight: "bold", marginTop: 15 }]}>
                         Alerts:
                     </Text>
@@ -104,6 +109,13 @@ export default function FullSubsAndroid({
                     <CurrentForecastCard period={hourlyWeather[0]} sun={sunTimes} />
 
                     <FullHourlyForecastStrip hourly={hourlyWeather} />
+
+                    {!!hourlyWeather.length && !!dailyWeather?.length && (
+                        <BannerHeaderAd
+                            android_id="ca-app-pub-6336863096491370/1652254050"
+                            style={{marginVertical: 24}}
+                        />
+                    )}
 
                     <DailyForecastStrip daily={dailyWeather} />
 
