@@ -6,10 +6,12 @@ import {
     Alerts, type ForecastPeriod,
 } from "@/constants/types";
 import BannerHeaderAd from "@/components/BannerHeaderAd";
+import ObservedSnowpack from "@/components/ObservedSnowpack.android";
 import Header from "@/components/Header";
 import {ScrollView} from "react-native-gesture-handler";
 import {useTheme} from "@react-navigation/native";
 import getStyles from "@/assets/styles/styles";
+import {useSelectedResort} from "@/context/ResortContext";
 import WeatherSection from "@/components/WeatherSection";
 
 type Props = {
@@ -29,6 +31,8 @@ export default function PreviewSubsAndroid({
                                             fetchResortWeather,
                                                onPressSubscribe
                                         }: Props) {
+    const {resort} = useSelectedResort();
+    const resortSlug = resort?.slug ?? resort?.resort_id;
     const {colors} = useTheme();
     const styles = getStyles(colors);
 
@@ -53,6 +57,7 @@ export default function PreviewSubsAndroid({
                     <Text style={monitorStyles.buttonText}>Subscribe for monitor details</Text>
                 </TouchableOpacity>
             </View>
+            {resortSlug && <ObservedSnowpack key={resortSlug} slug={resortSlug} />}
             <View style={styles.travelInfoPanel} key="weather-preview">
                 <WeatherSection
                     alerts={weatherAlerts?.alerts ?? []}

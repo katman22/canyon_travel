@@ -59,6 +59,7 @@ Module._load = function (name, ...args) {
     if (name === '@/components/PreviewSubs' || name === '@/components/FullSubs') {
         return load.call(this, require.resolve('../' + name.slice(2) + '/index.android.ts'));
     }
+    if (name === '@/components/ObservedSnowpack.android') return load.call(this, require.resolve('../components/ObservedSnowpack.android.tsx'));
     if (name === '@/components/MonitoredWeatherCard') return load.call(this, require.resolve('../components/MonitoredWeatherCard.tsx'));
     if (['BannerHeaderAd', 'Header', 'FullWeatherAlerts', 'CurrentForecastCard', 'FullHourlyForecastStrip',
         'FullForecastSummary', 'DailyForecastStrip'].some(component => name === '@/components/' + component)) {
@@ -124,7 +125,7 @@ test('server Pro alone does not unlock a non-subscribed resort, while Premium do
     try {
         assert.equal(root.root.findAllByType('WeatherSection').length, 1);
         assert.equal(root.root.findAllByType(MonitorCard).length, 0);
-        const subscribe = root.root.findByType('TouchableOpacity');
+        const subscribe = root.root.findAllByType('TouchableOpacity').find(button => button.findByType('Text').props.children === 'Subscribe for monitor details');
         assert.equal(subscribe.findByType('Text').props.children, 'Subscribe for monitor details');
         await act(async () => subscribe.props.onPress());
         assert.deepEqual(replaced, ['/tabs/rc_subscriptions']);
@@ -178,5 +179,93 @@ test('Android retains Weather radar navigation beside the monitor', async () => 
         const radar = scroll.findAllByType('TouchableOpacity').find(button => button.findByType('Text').props.children === '🛰 View Live Radar');
         await act(async () => radar.props.onPress());
         assert.deepEqual(pushed, ['/tabs/radar']);
+    } finally { await act(async () => root.unmount()); }
+});
+
+const snowClient = require('../lib/snowObservations.ts');
+const { snowObservationsFixtures } = require('../fixtures/snowObservations.android.ts');
+const snowToggle = root => root.root.findByProps({ accessibilityLabel: 'Observed Snowpack' });
+const renderedText = root => root.root.findAllByType('Text').map(n => n.children.join('')).join('\n');
+
+for (const tier of ['free', 'premium']) {
+    test(`Android Weather lazily opens station and sensor observations for ${tier}`, async t => {
+        response = { ...response, tier };
+        const fetchSnow = t.mock.method(snowClient, 'fetchSnowObservations');
+        globalThis.__DEV__ = true;
+        t.after(() => { globalThis.__DEV__ = false; });
+        const root = await mount();
+        try {
+            assert.equal(snowToggle(root).props.accessibilityState.expanded, false);
+            assert.equal(fetchSnow.mock.callCount(), 0);
+            assert.equal(root.root.findAllByType(MonitorCard).length, tier === 'premium' ? 1 : 0);
+            await act(async () => snowToggle(root).props.onPress());
+            assert.deepEqual(fetchSnow.mock.calls.map(call => call.arguments), [['brighton']]);
+            const text = renderedText(root);
+            for (const label of ['Example Lakeside Station', 'Upper basin', 'Example Ridge Station', 'Sensor 1',
+                'Sensor 2', 'Observed depth: 0 in', 'Observed depth: 18.5 in', 'Latest reading is unreportable',
+                'Freshness: stale', 'Freshness: unknown', 'Measured:', 'NRCS SNOTEL']) assert.ok(text.includes(label), label);
+            await act(async () => snowToggle(root).props.onPress());
+            assert.doesNotMatch(renderedText(root), /Lakeside Station/);
+            assert.equal(fetchSnow.mock.callCount(), 1);
+        } finally { await act(async () => root.unmount()); }
+    });
+}
+
+test('changing resorts discards late results, starts collapsed and supports loading, retry and empty results', async t => {
+    let finish;
+    let attempts = 0;
+    t.mock.method(snowClient, 'fetchSnowObservations', async slug => {
+        if (slug === 'brighton') return new Promise(resolve => { finish = resolve; });
+        if (++attempts === 1) throw new Error('offline');
+        return snowObservationsFixtures.solitude;
+    });
+    const root = await mount();
+    try {
+        await act(async () => snowToggle(root).props.onPress());
+        assert.match(renderedText(root), /Loading station observations/);
+        selection.resort = { ...resort, slug: 'solitude', resort_id: 'solitude' };
+        await act(async () => root.update(React.createElement(SubscriptionProvider, null, React.createElement(BootstrapAndObserve))));
+        assert.equal(snowToggle(root).props.accessibilityState.expanded, false);
+        assert.equal(attempts, 0);
+        await act(async () => finish(snowObservationsFixtures.brighton));
+        assert.doesNotMatch(renderedText(root), /Lakeside Station/);
+        await act(async () => snowToggle(root).props.onPress());
+        assert.match(renderedText(root), /could not be loaded/);
+        const retry = root.root.findAllByType('TouchableOpacity').find(button => button.findByType('Text').props.children === 'Retry observations');
+        await act(async () => retry.props.onPress());
+        assert.match(renderedText(root), /No associated SNOTEL stations/);
+        assert.equal(attempts, 2);
+    } finally { selection.resort = resort; await act(async () => root.unmount()); }
+});
+
+test('production Weather never requests the proposed endpoint or displays fixture readings', async () => {
+    const root = await mount();
+    try {
+        await act(async () => snowToggle(root).props.onPress());
+        assert.match(renderedText(root), /not available for this resort yet/);
+        assert.deepEqual(monitorRequests, []);
+        assert.deepEqual(requested, ['entitlements/index']);
+    } finally { await act(async () => root.unmount()); }
+});
+
+test('missing readings and missing times stay distinct from zero in the Android Weather route', async t => {
+    const station = snowObservationsFixtures.brighton.stations[0];
+    const sensor = station.series[0];
+    t.mock.method(snowClient, 'fetchSnowObservations', async () => ({
+        resort_slug: 'brighton', stations: [{ ...station, series: [
+            { ...sensor, latest_observation: null },
+            { ...sensor, ordinal: 2, latest_observation: {
+                reportable: true, value_inches: null, observed_at: null, freshness: 'unknown',
+            } },
+        ] }],
+    }));
+    const root = await mount();
+    try {
+        await act(async () => snowToggle(root).props.onPress());
+        const text = renderedText(root);
+        assert.match(text, /No observation recorded/);
+        assert.match(text, /Snow depth unavailable/);
+        assert.match(text, /Measured: Unknown/);
+        assert.doesNotMatch(text, /Observed depth: 0 in/);
     } finally { await act(async () => root.unmount()); }
 });

@@ -10,6 +10,7 @@ import {
 import BannerHeaderAd from "@/components/BannerHeaderAd";
 import MonitoredWeatherCard from "@/components/MonitoredWeatherCard";
 import {useSelectedResort} from "@/context/ResortContext";
+import ObservedSnowpack from "@/components/ObservedSnowpack.android";
 import Header from "@/components/Header";
 import FullWeatherAlerts from "@/components/FullWeatherAlerts";
 import CurrentForecastCard from "@/components/CurrentForecastCard";
@@ -99,6 +100,7 @@ export default function FullSubsAndroid({
                 </TouchableOpacity>
             )}
             {resortSlug && <MonitoredWeatherCard key={resortSlug} resortSlug={resortSlug} />}
+            {resortSlug && <ObservedSnowpack key={resortSlug} slug={resortSlug} />}
             {hourlyWeather && (
                 <View style={styles.travelInfoPanel} key="weather-panel">
                     <Text style={[styles.panelSubtext, { fontWeight: "bold", marginTop: 15 }]}>
