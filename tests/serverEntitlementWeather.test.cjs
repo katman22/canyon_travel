@@ -182,90 +182,77 @@ test('Android retains Weather radar navigation beside the monitor', async () => 
     } finally { await act(async () => root.unmount()); }
 });
 
+
 const snowClient = require('../lib/snowObservations.ts');
-const { snowObservationsFixtures } = require('../fixtures/snowObservations.android.ts');
-const snowToggle = root => root.root.findByProps({ accessibilityLabel: 'Observed Snowpack' });
-const renderedText = root => root.root.findAllByType('Text').map(n => n.children.join('')).join('\n');
-
-for (const tier of ['free', 'premium']) {
-    test(`Android Weather lazily opens station and sensor observations for ${tier}`, async t => {
-        response = { ...response, tier };
-        const fetchSnow = t.mock.method(snowClient, 'fetchSnowObservations');
-        globalThis.__DEV__ = true;
-        t.after(() => { globalThis.__DEV__ = false; });
-        const root = await mount();
-        try {
-            assert.equal(snowToggle(root).props.accessibilityState.expanded, false);
-            assert.equal(fetchSnow.mock.callCount(), 0);
-            assert.equal(root.root.findAllByType(MonitorCard).length, tier === 'premium' ? 1 : 0);
-            await act(async () => snowToggle(root).props.onPress());
-            assert.deepEqual(fetchSnow.mock.calls.map(call => call.arguments), [['brighton']]);
-            const text = renderedText(root);
-            for (const label of ['Example Lakeside Station', 'Upper basin', 'Example Ridge Station', 'Sensor 1',
-                'Sensor 2', 'Observed depth: 0 in', 'Observed depth: 18.5 in', 'Latest reading is unreportable',
-                'Freshness: stale', 'Freshness: unknown', 'Measured:', 'NRCS SNOTEL']) assert.ok(text.includes(label), label);
-            await act(async () => snowToggle(root).props.onPress());
-            assert.doesNotMatch(renderedText(root), /Lakeside Station/);
-            assert.equal(fetchSnow.mock.callCount(), 1);
-        } finally { await act(async () => root.unmount()); }
-    });
-}
-
-test('changing resorts discards late results, starts collapsed and supports loading, retry and empty results', async t => {
-    let finish;
-    let attempts = 0;
-    t.mock.method(snowClient, 'fetchSnowObservations', async slug => {
-        if (slug === 'brighton') return new Promise(resolve => { finish = resolve; });
-        if (++attempts === 1) throw new Error('offline');
-        return snowObservationsFixtures.solitude;
-    });
-    const root = await mount();
+const toggle = root => root.root.findByProps({ accessibilityLabel: 'Weather Stations' });
+const words = root => root.root.findAllByType('Text').map(n => n.children.join('')).join('\n');
+const reading = value => ({value, unit:'in', observed_at:'2026-12-26T21:00:00Z', quality:'validated_raw', value_status:'present'});
+const series = (value, ordinal=1) => ({series:{ordinal,height_depth:null,duration:'HOURLY',period_ref:'END'},status:'available',latest:reading(value),last_reportable:null,change_12h:{value:0,unit:'in',from_at:'2026-12-26T09:00:00Z',to_at:'2026-12-26T21:00:00Z'},change_24h:{value:-2,unit:'in',from_at:'2026-12-25T21:00:00Z',to_at:'2026-12-26T21:00:00Z'}});
+const sample = slug => ({schema_version:1,generated_at:'2026-12-26T22:00:00Z',resort:{slug,name:slug},stations:[{id:1,name:'Station A',location_description:'Upper basin',triplet:'366:UT:SNTL',elevation:{value:8790,unit:'ft'},source:'NRCS SNOTEL',snow_depth_series:[series(0),series(18.5,2)],snow_water_equivalent_series:[series(6.5)]},{id:2,name:'Station B',location_description:null,triplet:'1308:UT:SNTL',elevation:null,source:'NRCS SNOTEL',snow_depth_series:[],snow_water_equivalent_series:[]}]});
+for (const tier of ['standard','premium']) test(`station observations load only on expansion for ${tier}`, async t => {
+    response = {...response,tier};
+    const fetchSnow = t.mock.method(snowClient,'fetchSnowObservations',async slug => sample(slug));
+    const root=await mount();
     try {
-        await act(async () => snowToggle(root).props.onPress());
-        assert.match(renderedText(root), /Loading station observations/);
-        selection.resort = { ...resort, slug: 'solitude', resort_id: 'solitude' };
-        await act(async () => root.update(React.createElement(SubscriptionProvider, null, React.createElement(BootstrapAndObserve))));
-        assert.equal(snowToggle(root).props.accessibilityState.expanded, false);
-        assert.equal(attempts, 0);
-        await act(async () => finish(snowObservationsFixtures.brighton));
-        assert.doesNotMatch(renderedText(root), /Lakeside Station/);
-        await act(async () => snowToggle(root).props.onPress());
-        assert.match(renderedText(root), /could not be loaded/);
-        const retry = root.root.findAllByType('TouchableOpacity').find(button => button.findByType('Text').props.children === 'Retry observations');
-        await act(async () => retry.props.onPress());
-        assert.match(renderedText(root), /No associated SNOTEL stations/);
-        assert.equal(attempts, 2);
-    } finally { selection.resort = resort; await act(async () => root.unmount()); }
+        assert.equal(toggle(root).props.accessibilityState.expanded,false);
+        assert.equal(fetchSnow.mock.callCount(),0);
+        await act(async()=>toggle(root).props.onPress());
+        assert.equal(fetchSnow.mock.callCount(),1);
+        assert.equal(fetchSnow.mock.calls[0].arguments[0],'brighton');
+        for (const part of ['Station A','Station B','Snow depth: 0.0 in','Snow depth: 18.5 in','12-hour snow depth change: 0.0 in','24-hour snow depth change: -2.0 in','Upper basin','Sensor 1','Sensor 2','NRCS SNOTEL']) assert.ok(words(root).includes(part),part);
+        assert.doesNotMatch(words(root),/snowfall: -2|Snow water equivalent/);
+    } finally {await act(async()=>root.unmount());}
+});
+test('resort switch ignores late response, retry handles error and empty result',async t=>{
+    response = {...response, tier:'standard'};
+    let finish; let attempts=0;
+    t.mock.method(snowClient,'fetchSnowObservations',slug=>slug==='brighton'?new Promise(resolve=>{finish=resolve;}):++attempts===1?Promise.reject(Error('offline')):Promise.resolve({...sample(slug),stations:[]}));
+    const root=await mount();
+    try {
+        await act(async()=>toggle(root).props.onPress());
+        assert.match(words(root),/Loading station observations/);
+        selection.resort={...resort,slug:'solitude',resort_id:'solitude'};
+        await act(async()=>root.update(React.createElement(SubscriptionProvider,null,React.createElement(BootstrapAndObserve))));
+        assert.equal(toggle(root).props.accessibilityState.expanded,false);
+        await act(async()=>finish(sample('brighton')));
+        assert.doesNotMatch(words(root),/Station A/);
+        await act(async()=>toggle(root).props.onPress());
+        assert.match(words(root),/could not be loaded/);
+        const retry=root.root.findAllByType('TouchableOpacity').find(x=>x.findByType('Text').props.children==='Retry observations');
+        await act(async()=>retry.props.onPress());
+        assert.match(words(root),/No associated SNOTEL stations/);
+    } finally {selection.resort=resort; await act(async()=>root.unmount());}
+});
+test('unreportable current reading and earlier reportable reading remain separate',async t=>{
+    response = {...response, tier:'standard'};
+    const data=sample('brighton'); const row=data.stations[0].snow_depth_series[0];
+    row.status='current_unreportable'; row.latest=reading(null); row.latest.value_status='null'; row.last_reportable=reading(39); row.change_12h=null; row.change_24h=null;
+    t.mock.method(snowClient,'fetchSnowObservations',async()=>data);
+    const root=await mount(); try {await act(async()=>toggle(root).props.onPress()); const text=words(root); assert.match(text,/Snow depth: Unavailable/); assert.match(text,/Earlier reportable observation: 39.0 in/); assert.match(text,/12-hour snow depth change: Unavailable/); assert.match(text,/24-hour snow depth change: Unavailable/);} finally {await act(async()=>root.unmount());}
+});
+test('station client requests deployed authenticated route and rejects invalid responses',async()=>{
+    let request;
+    apiAuth._fetch=async(path,options)=>{request={path,options}; return sample('brighton');};
+    assert.equal((await snowClient.fetchSnowObservations('brighton')).stations.length,2);
+    assert.equal(request.path,'resorts/brighton/snow_observations'); assert.equal(request.options.method,'GET');
+    apiAuth._fetch=async()=>({...sample('other')}); await assert.rejects(()=>snowClient.fetchSnowObservations('brighton'));
+    apiAuth._fetch=async()=>({...sample('brighton'),schema_version:2}); await assert.rejects(()=>snowClient.fetchSnowObservations('brighton'));
 });
 
-test('production Weather never requests the proposed endpoint or displays fixture readings', async () => {
-    const root = await mount();
-    try {
-        await act(async () => snowToggle(root).props.onPress());
-        assert.match(renderedText(root), /not available for this resort yet/);
-        assert.deepEqual(monitorRequests, []);
-        assert.deepEqual(requested, ['entitlements/index']);
-    } finally { await act(async () => root.unmount()); }
+ test('single sensor hides its identifier and blank station locations are hidden', async t => {
+    response = {...response, tier:'standard'};
+    const data=sample('brighton'); data.stations[0].snow_depth_series=[series(12)]; data.stations[0].location_description='  ';
+    t.mock.method(snowClient,'fetchSnowObservations',async()=>data); const root=await mount();
+    try { await act(async()=>toggle(root).props.onPress()); assert.doesNotMatch(words(root),/Sensor 1|Upper basin|Snow water equivalent/); assert.match(words(root),/Snow depth: 12.0 in/); } finally {await act(async()=>root.unmount());}
 });
 
-test('missing readings and missing times stay distinct from zero in the Android Weather route', async t => {
-    const station = snowObservationsFixtures.brighton.stations[0];
-    const sensor = station.series[0];
-    t.mock.method(snowClient, 'fetchSnowObservations', async () => ({
-        resort_slug: 'brighton', stations: [{ ...station, series: [
-            { ...sensor, latest_observation: null },
-            { ...sensor, ordinal: 2, latest_observation: {
-                reportable: true, value_inches: null, observed_at: null, freshness: 'unknown',
-            } },
-        ] }],
-    }));
-    const root = await mount();
-    try {
-        await act(async () => snowToggle(root).props.onPress());
-        const text = renderedText(root);
-        assert.match(text, /No observation recorded/);
-        assert.match(text, /Snow depth unavailable/);
-        assert.match(text, /Measured: Unknown/);
-        assert.doesNotMatch(text, /Observed depth: 0 in/);
-    } finally { await act(async () => root.unmount()); }
+test('free users cannot open or request station observations', async t => {
+    response = {...response, tier:'free'}; const fetchSnow=t.mock.method(snowClient,'fetchSnowObservations');
+    const root=await mount(); try {assert.equal(root.root.findAllByProps({accessibilityLabel:'Weather Stations'}).length,0); assert.equal(fetchSnow.mock.callCount(),0);} finally {await act(async()=>root.unmount());}
+});
+test('signed 12-hour change preserves positive, negative, zero and unavailable', async t => {
+    response = {...response,tier:'standard'}; const data=sample('brighton');
+    data.stations[0].snow_depth_series=[1,-1,0,null].map((value,i)=>({...series(20,i+1),change_12h:value===null?null:{value,unit:'in',from_at:'2026-12-26T09:00:00Z',to_at:'2026-12-26T21:00:00Z'}}));
+    t.mock.method(snowClient,'fetchSnowObservations',async()=>data); const root=await mount();
+    try {await act(async()=>toggle(root).props.onPress()); for(const part of ['+1.0 in','-1.0 in','12-hour snow depth change: 0.0 in','12-hour snow depth change: Unavailable']) assert.ok(words(root).includes(part),part);} finally {await act(async()=>root.unmount());}
 });

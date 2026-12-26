@@ -20,6 +20,7 @@ try {
         if (name === '@react-navigation/native') return { useTheme: () => ({ colors: {} }) };
         if (name === 'expo-router') return { router: { push: route => pushed.push(route) } };
         if (name === '@/context/ResortContext') return { useSelectedResort: () => ({ resort: { slug: 'brighton' } }) };
+        if (name === '@/context/SubscriptionContext') return { useSubscription: () => ({ tier: 'standard' }) };
         if (name === '@/assets/styles/styles') return { default: () => ({}) };
         if (name.startsWith('@/components/')) return { default: name.split('/').pop() };
         return load.call(this, name, ...args);
